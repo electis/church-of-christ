@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Церковь Христа</title>
+  <meta name="description" content="Церковь Христа: вероучение, новости и контакты местных общин.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#/" class="logo">{{ site.siteName }}</a>
+        <nav class="nav">
+          <a href="#/" :class="{ active: page === 'home' }">Главная</a>
+          <a href="#/news" :class="{ active: page === 'news' }">Новости</a>
+          <a href="#/cities" :class="{ active: page === 'cities' || page === 'city' }">Города</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Главная: общее описание и общие новости -->
+      <template v-if="page === 'home'">
+        <section class="hero">
+          <h1>Церковь Христа</h1>
+          <p>Христиане, которые собираются в воскресенье, чтобы поклоняться Богу, изучать Писание и служить людям.</p>
+          <a href="#/cities" class="btn">Найти общину в своём городе</a>
+        </section>
+
+        <section>
+          <h2>Что мы верим</h2>
+          <div class="cards">
+            <article v-for="s in site.sections" :key="s.id" class="card">
+              <h3>{{ s.title }}</h3>
+              <p class="subtitle">{{ s.subtitle }}</p>
+              <p>{{ s.text }}</p>
+            </article>
+          </div>
+        </section>
+
+        <section>
+          <h2>Новости</h2>
+          <NewsList :items="site.news" />
+          <p v-if="site.news.length > 3"><a href="#/news">Все новости →</a></p>
+        </section>
+      </template>
+
+      <!-- Общие новости -->
+      <template v-if="page === 'news'">
+        <h1>Новости</h1>
+        <NewsList :items="site.news" />
+      </template>
+
+      <!-- Список городов -->
+      <template v-if="page === 'cities'">
+        <h1>Города</h1>
+        <p>Выберите город, чтобы увидеть контакты местной общины и её новости.</p>
+        <div class="cards">
+          <a v-for="c in site.cities" :key="c.id" :href="'#/city/' + c.id" class="card city-card">
+            <h3>{{ c.name }}</h3>
+            <p>Контакты и новости →</p>
+          </a>
+        </div>
+      </template>
+
+      <!-- Страница города -->
+      <template v-if="page === 'city'">
+        <template v-if="city">
+          <p><a href="#/cities">← Все города</a></p>
+          <h1>Церковь Христа: {{ city.name }}</h1>
+
+          <section class="contacts">
+            <h2>Контакты</h2>
+            <dl>
+              <dt>Адрес</dt><dd>{{ city.contacts.address }}</dd>
+              <dt>Телефон</dt><dd>{{ city.contacts.phone }}</dd>
+              <dt>Email</dt><dd>{{ city.contacts.email }}</dd>
+              <dt>Пресвитер</dt><dd>{{ city.contacts.pastor }}</dd>
+              <dt>Богослужение</dt><dd>{{ city.contacts.services }}</dd>
+            </dl>
+          </section>
+
+          <section>
+            <h2>Новости {{ city.name }}</h2>
+            <NewsList :items="city.news" empty="Новостей пока нет." />
+          </section>
+        </template>
+        <p v-else>Город не найден. <a href="#/cities">Выбрать другой</a>.</p>
+      </template>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>© {{ site.siteName }}. <a :href="site.siteUrl">{{ site.siteUrl.replace('https://', '') }}</a></p>
+      </div>
+    </footer>
+  </div>
+
+  <script src="js/vendor/vue.global.prod.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
