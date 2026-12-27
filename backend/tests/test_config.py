@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from app.config import load_env_file, load_settings
+from app.config import BACKEND_DIR, load_env_file, load_settings
 
 VALID = {"ADMIN_PASSWORD": "pw-123456", "SECRET_KEY": "0123456789abcdef0123"}
 
@@ -26,23 +26,23 @@ class EnvFileTests(unittest.TestCase):
     def test_parses_quotes_comments_and_spaces(self):
         path = self.write(
             "# комментарий\n"
-            'GITHUB_TOKEN="quoted-token"\n'
-            "GITHUB_REPO='owner/name'\n"
+            'ADMIN_USERNAME="quoted-user"\n'
+            "BACKUP_DIR='/var/backups/church'\n"
             "  SPACED  =  value  \n"
             "NO_EQUALS_LINE\n"
         )
         with mock.patch.dict(os.environ, {}, clear=True):
             load_env_file(path)
-            self.assertEqual(os.environ["GITHUB_TOKEN"], "quoted-token")
-            self.assertEqual(os.environ["GITHUB_REPO"], "owner/name")
+            self.assertEqual(os.environ["ADMIN_USERNAME"], "quoted-user")
+            self.assertEqual(os.environ["BACKUP_DIR"], "/var/backups/church")
             self.assertEqual(os.environ["SPACED"], "value")
             self.assertNotIn("NO_EQUALS_LINE", os.environ)
 
     def test_blank_values_do_not_set_anything(self):
-        path = self.write("GITHUB_TOKEN=\n")
+        path = self.write("BACKUP_DIR=\n")
         with mock.patch.dict(os.environ, {}, clear=True):
             load_env_file(path)
-            self.assertNotIn("GITHUB_TOKEN", os.environ)
+            self.assertNotIn("BACKUP_DIR", os.environ)
 
     def test_real_environment_beats_file(self):
         path = self.write("ADMIN_PASSWORD=from-file\n")
@@ -77,39 +77,26 @@ class LoadSettingsTests(unittest.TestCase):
         settings = self.load({}, file_text=(
             "ADMIN_PASSWORD=pw-from-file\n"
             "SECRET_KEY=0123456789abcdef0123\n"
-            "GITHUB_TOKEN=tok\n"
-            "GITHUB_REPO=electis/church-of-christ\n"
         ))
         self.assertEqual(settings.admin_password, "pw-from-file")
-        self.assertTrue(settings.github_enabled)
-        self.assertEqual(settings.github_repo, "electis/church-of-christ")
-        self.assertEqual(settings.github_branch, "main")
-        self.assertEqual(settings.github_snapshot_path, "snapshot/site.js")
+        self.assertEqual(settings.admin_username, "admin")
+        self.assertFalse(settings.cookie_secure)
 
-    def test_github_disabled_without_token(self):
-        env = dict(VALID, GITHUB_REPO="electis/church-of-christ")
-        with self.assertLogs("church", level="WARNING") as logs:
-            settings = self.load(env)
-        self.assertFalse(settings.github_enabled)
-        self.assertTrue(any("GITHUB_TOKEN" in line for line in logs.output))
+    def test_backup_dir_defaults_inside_backend(self):
+        self.assertEqual(self.load(dict(VALID)).backup_dir, BACKEND_DIR / "backups")
 
-    def test_github_disabled_without_repo(self):
-        env = dict(VALID, GITHUB_TOKEN="tok")
-        with self.assertLogs("church", level="WARNING"):
-            settings = self.load(env)
-        self.assertFalse(settings.github_enabled)
-        self.assertEqual(settings.github_token, "")
+    def test_backup_dir_can_be_overridden(self):
+        settings = self.load(dict(VALID, BACKUP_DIR="/srv/church-backups"))
+        self.assertEqual(settings.backup_dir, Path("/srv/church-backups"))
 
-    def test_invalid_repo_is_rejected(self):
-        for bad in ("electis", "a/b/c", "owner/name; rm -rf"):
-            with self.subTest(repo=bad):
-                with self.assertRaisesRegex(RuntimeError, "owner/name"):
-                    self.load(dict(VALID, GITHUB_TOKEN="tok", GITHUB_REPO=bad))
+    def test_github_settings_are_gone(self):
+        settings = self.load(dict(VALID, GITHUB_TOKEN="tok", GITHUB_REPO="owner/name"))
+        self.assertFalse(hasattr(settings, "github_token"))
+        self.assertFalse(hasattr(settings, "github_repo"))
 
     def test_cors_origins_default_and_override(self):
         default = self.load(dict(VALID))
-        self.assertIn("https://electis.github.io", default.cors_origins)
-        self.assertIn("null", default.cors_origins)
+        self.assertEqual(default.cors_origins, ("http://localhost:8000", "http://127.0.0.1:8000", "null"))
         custom = self.load(dict(VALID, CORS_ORIGINS=" https://a.example , https://b.example "))
         self.assertEqual(custom.cors_origins, ("https://a.example", "https://b.example"))
 

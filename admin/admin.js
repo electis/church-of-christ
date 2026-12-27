@@ -538,7 +538,7 @@ createApp({
           <strong>Админка</strong>
           <a href="/" target="_blank" rel="noopener">Открыть сайт</a>
           <button v-if="state.auth === 'in'" class="small secondary" @click="exportData"
-                  title="Обновить локальную копию и опубликовать данные на GitHub">Экспорт</button>
+                  title="Обновить локальную копию данных (snapshot/site.js)">Экспорт</button>
           <button v-if="state.auth === 'in'" class="link" @click="doLogout">Выйти</button>
         </div>
       </header>
@@ -611,21 +611,11 @@ createApp({
       }
     }
 
-    // Экспорт: локальная копия snapshot/site.js и публикация на GitHub (если настроено на сервере).
+    // Экспорт: обновляет локальную копию snapshot/site.js. Её показывает сайт, если API недоступен.
     async function exportData() {
-      if (!confirm("Опубликовать текущие данные на сайте? Они попадут в GitHub и обновят локальную копию.")) return;
       try {
         const result = await api("POST", "/export");
-        const gh = result.github || {};
-        let message = `Локальная копия обновлена (${result.exportedAt}).`;
-        if (gh.ok) {
-          message += ` Опубликовано на GitHub, коммит ${String(gh.commit).slice(0, 7)}.`;
-          flash(message, 10000);
-        } else if (gh.skipped) {
-          flash(message + " GitHub не настроен на сервере: " + gh.error + ".", 10000);
-        } else {
-          state.error = `Локальная копия обновлена, но публикация на GitHub не удалась: ${gh.error}`;
-        }
+        flash(`Локальная копия обновлена (${result.exportedAt}).`, 6000);
       } catch (e) {
         report(e);
       }

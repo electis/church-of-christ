@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from .api_admin import admin_router, auth_router
+from .api_admin import admin_router, auth_router, export_router
 from .api_public import router as public_router
 from .config import SITE_DIR, Settings, load_settings
 from .db import make_session_factory
@@ -31,8 +31,8 @@ def create_app(settings: Optional[Settings] = None, site_dir: Path = SITE_DIR) -
     app.state.session_factory = session_factory
     app.state.site_dir = site_dir
 
-    # CORS нужен, когда страница открыта с GitHub Pages или как файл, а API на другом адресе.
-    # Только чтение публичных данных. Cookie в кросс-доменных запросах не передаются,
+    # CORS нужен только для локальной разработки: index.html как файл или фронт на localhost.
+    # Разрешено только чтение публичных данных. Cookie в кросс-доменных запросах не передаются,
     # поэтому админка работает только со своего origin, то есть с /admin/.
     app.add_middleware(
         CORSMiddleware,
@@ -53,6 +53,7 @@ def create_app(settings: Optional[Settings] = None, site_dir: Path = SITE_DIR) -
 
     app.include_router(public_router)
     app.include_router(auth_router)
+    app.include_router(export_router)
     app.include_router(admin_router)
 
     @app.get("/", include_in_schema=False)

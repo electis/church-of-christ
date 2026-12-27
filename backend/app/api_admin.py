@@ -1,24 +1,41 @@
-"""Админское API: вход и CRUD для настроек, разделов, городов и новостей.
+"""Админское API: вход, экспорт и CRUD для настроек, разделов, городов и новостей.
 
 Все маршруты, кроме входа, требуют сессию администратора.
+Перед первой записью в базе за день делается бэкап (см. backup.py).
 """
 import secrets
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from datetime import datetime, timezone
-
 from .api_public import build_site_payload
 from .auth import SESSION_FLAG, credentials_match, require_admin
+from .backup import ensure_daily_backup
 from .db import get_db
-from .export import GitHubError, LOCAL_SNAPSHOT_PATH, make_snapshot_js, publish_to_github, write_local_snapshot
+from .export import LOCAL_SNAPSHOT_PATH, make_snapshot_js, write_local_snapshot
 from .models import City, NewsItem, Section, SiteSettings
 from .schemas import CityCreate, CityData, LoginIn, NewsData, SectionCreate, SectionData, SettingsIn
 
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
 auth_router = APIRouter(prefix="/api/admin")
-admin_router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
+export_router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
+
+
+def backup_before_write(request: Request) -> None:
+    """Зависимость для записи в базу: первый запрос на изменение за день сначала сохраняет бэкап."""
+    if request.method not in WRITE_METHODS:
+        return
+    settings = request.app.state.settings
+    ensure_daily_backup(settings.database_url, settings.backup_dir)
+
+
+admin_router = APIRouter(
+    prefix="/api/admin",
+    dependencies=[Depends(require_admin), Depends(backup_before_write)],
+)
 
 
 # ---------- вход и выход ----------
@@ -41,6 +58,17 @@ def logout(request: Request):
 @auth_router.get("/session")
 def session_status(request: Request):
     return {"authenticated": bool(request.session.get(SESSION_FLAG))}
+
+
+# ---------- экспорт ----------
+
+@export_router.post("/export")
+def export_site(request: Request, db: Session = Depends(get_db)):
+    """Пишет локальную копию данных в snapshot/site.js. База при этом не меняется, бэкап не нужен."""
+    payload = build_site_payload(db)
+    payload["exportedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    write_local_snapshot(request.app.state.site_dir, make_snapshot_js(payload))
+    return {"ok": True, "path": LOCAL_SNAPSHOT_PATH.as_posix(), "exportedAt": payload["exportedAt"]}
 
 
 # ---------- сериализация ----------
@@ -80,35 +108,6 @@ def _get_or_404(db: Session, model, key, label: str):
 def _ensure_new_id(db: Session, model, key: str, label: str) -> None:
     if db.get(model, key) is not None:
         raise HTTPException(status_code=409, detail=f"{label} с таким id уже есть")
-
-
-# ---------- экспорт ----------
-
-@admin_router.post("/export")
-def export_site(request: Request, db: Session = Depends(get_db)):
-    """Пишет локальную копию и публикует её на GitHub.
-
-    Локальная копия записывается всегда. Если GitHub не настроен или недоступен,
-    ответ содержит github.ok = false с причиной, а локальная копия остаётся.
-    """
-    settings = request.app.state.settings
-    payload = build_site_payload(db)
-    payload["exportedAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    content = make_snapshot_js(payload)
-
-    write_local_snapshot(request.app.state.site_dir, content)
-    result = {"local": {"ok": True, "path": LOCAL_SNAPSHOT_PATH.as_posix()}, "exportedAt": payload["exportedAt"]}
-
-    if not settings.github_enabled:
-        result["github"] = {"ok": False, "skipped": True, "error": "GITHUB_TOKEN и GITHUB_REPO не заданы"}
-        return result
-
-    try:
-        commit = publish_to_github(settings, content)
-        result["github"] = {"ok": True, **commit}
-    except GitHubError as err:
-        result["github"] = {"ok": False, "error": str(err)}
-    return result
 
 
 # ---------- настройки сайта ----------

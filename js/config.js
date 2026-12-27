@@ -2,9 +2,8 @@
 //
 // apiBase: адрес API без завершающего слэша.
 //   При открытии index.html как файла или с localhost берётся локальный бэкенд.
-//   На GitHub Pages берётся PRODUCTION_API_BASE. Пока VPS не настроен, он пустой:
-//   API недоступен, и сайт показывает локальную копию snapshot/site.js.
-//   Когда появится адрес VPS, впишите его сюда, например "https://api.example.org".
+//   На сервере (church.electis.ru) PRODUCTION_API_BASE пустой: API на том же домене.
+//   Если фронт когда-нибудь будет на другом домене, укажите здесь адрес API с https.
 
 (function () {
   const LOCAL_API_BASE = "http://localhost:8000";

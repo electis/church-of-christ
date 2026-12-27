@@ -11,7 +11,6 @@ from app.main import create_app
 
 PASSWORD = "test-password-123"
 SECRET = "test-secret-key-0123456789"
-GITHUB_TOKEN = "test-github-token-xyz"
 
 
 def make_settings(db_path: Path, **overrides) -> Settings:
@@ -21,12 +20,8 @@ def make_settings(db_path: Path, **overrides) -> Settings:
         admin_password=PASSWORD,
         secret_key=SECRET,
         cookie_secure=False,
-        cors_origins=("https://electis.github.io", "null"),
-        github_token="",
-        github_repo="",
-        github_branch="main",
-        github_snapshot_path="snapshot/site.js",
-        github_api_url="https://api.github.com",
+        cors_origins=("http://localhost:8000", "null"),
+        backup_dir=db_path.parent / "backups",
     )
     values.update(overrides)
     return Settings(**values)

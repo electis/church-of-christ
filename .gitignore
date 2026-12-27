@@ -1,6 +1,9 @@
 backend/.venv/
 backend/data/
 backend/.env
+backend/backups/
 __pycache__/
 *.pyc
 *.tmp
+# Локальная копия данных меняется экспортом, в git не хранится.
+snapshot/site.js

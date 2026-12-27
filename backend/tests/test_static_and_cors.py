@@ -35,9 +35,13 @@ class StaticTests(AppTestCase):
 
 
 class CorsTests(AppTestCase):
-    def test_github_pages_origin_can_read_public_api(self):
-        response = self.client.get("/api/site", headers={"Origin": "https://electis.github.io"})
-        self.assertEqual(response.headers.get("access-control-allow-origin"), "https://electis.github.io")
+    def test_localhost_origin_can_read_public_api(self):
+        response = self.client.get("/api/site", headers={"Origin": "http://localhost:8000"})
+        self.assertEqual(response.headers.get("access-control-allow-origin"), "http://localhost:8000")
+
+    def test_production_site_is_same_origin_so_no_cors_needed(self):
+        response = self.client.get("/api/site", headers={"Origin": "https://church.electis.ru"})
+        self.assertNotIn("access-control-allow-origin", response.headers)
 
     def test_file_origin_can_read_public_api(self):
         response = self.client.get("/api/site", headers={"Origin": "null"})
@@ -48,12 +52,12 @@ class CorsTests(AppTestCase):
         self.assertNotIn("access-control-allow-origin", response.headers)
 
     def test_credentials_are_never_allowed_cross_origin(self):
-        response = self.client.get("/api/site", headers={"Origin": "https://electis.github.io"})
+        response = self.client.get("/api/site", headers={"Origin": "http://localhost:8000"})
         self.assertNotIn("access-control-allow-credentials", response.headers)
 
     def test_only_get_is_allowed_cross_origin(self):
         response = self.client.options("/api/site", headers={
-            "Origin": "https://electis.github.io", "Access-Control-Request-Method": "POST"})
+            "Origin": "http://localhost:8000", "Access-Control-Request-Method": "POST"})
         allowed = response.headers.get("access-control-allow-methods", "")
         self.assertNotIn("POST", allowed)
 
