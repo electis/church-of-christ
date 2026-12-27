@@ -36,7 +36,7 @@ cd backend
 - `test_config.py`: разбор `.env`, приоритет среды, ошибки запуска.
 - `test_public_api.py`: начальное наполнение, форма `/api/site`, порядок выдачи.
 - `test_admin_api.py`: вход и выход, доступ только с сессией, валидация, CRUD, каскадное удаление новостей города.
-- `test_backup.py`: ежедневный бэкап перед первой записью за день.
+- `test_backup.py`: ежедневный бэкап перед первой записью за день, ротация на 30 копий.
 - `test_export.py`: экспорт локальной копии.
 - `test_static_and_cors.py`: что раздаётся, что закрыто, CORS.
 - `test_frontend.py`: выбор адреса API, запасная копия, компиляция Vue-шаблонов (через mini-racer, без браузера).
@@ -80,21 +80,25 @@ deploy/
 
 ## Деплой на VPS
 
-Сервер: Ubuntu 26.04, nginx, supervisor, uv. Сайт и бэкенд лежат в `/www/church-of-christ`, программа работает от пользователя `church`.
+Сайт работает только на сервере: `https://church.electis.ru`. GitHub Pages для него не используется.
 
-Первичная настройка уже сделана. Для справки:
-- клон репозитория в `/www/church-of-christ`, зависимости в `backend/.venv` через `uv`;
-- `backend/.env` с правами `600` владельца `church`;
-- `deploy/supervisor/church-of-christ.conf` → `/etc/supervisor/conf.d/`, затем `supervisorctl reread && supervisorctl update`;
-- `deploy/nginx/church.electis.ru.conf` → `/etc/nginx/sites-available/`, ссылка в `sites-enabled`, сертификат Let's Encrypt, затем `nginx -t && systemctl reload nginx`.
+Сервер: Ubuntu 26.04, nginx, supervisor, uv, certbot. Код лежит в `/www/church-of-christ` (клон репозитория), программа работает от пользователя `church`, порт бэкенда `127.0.0.1:8200`.
 
-Обновление:
+Как настроено:
+- Зависимости в `backend/.venv`, ставятся через `uv` для Python 3.12.
+- `backend/.env` с правами `600` владельца `church`. Там `ADMIN_PASSWORD`, `SECRET_KEY` и `COOKIE_SECURE=1`. GitHub-ключей нет.
+- `deploy/supervisor/church-of-christ.conf` установлен в `/etc/supervisor/conf.d/`. Программа стартует сама, часовой пояс `Europe/Moscow`.
+- `deploy/nginx/church.electis.ru.conf` установлен в `/etc/nginx/sites-available/`. HTTP перенаправляет на HTTPS, HTTPS проксирует на бэкенд.
+- Адрес `62.113.115.21` перенаправляет на домен (отдельный файл `sites-available/church-of-christ`, в репозитории его нет).
+- Сертификат выдан так: `certbot certonly --webroot -w /var/www/html -d church.electis.ru`. Продление делает `certbot.timer`, пробное продление проходит.
+
+Обновление сайта:
 
 ```
 sudo bash /www/church-of-christ/deploy/update.sh
 ```
 
-Скрипт подтягивает код из git, обновляет зависимости, перезапускает программу и проверяет `/api/site`.
+Скрипт сохраняет локальную копию `snapshot/site.js`, подтягивает код из git, обновляет зависимости, перезапускает программу и проверяет `/api/site`.
 
 ## Переменные окружения
 
