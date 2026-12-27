@@ -31,17 +31,38 @@ const NewsList = {
   }
 };
 
+// Дата экспорта из локальной копии. Если её нет, возвращаем пустую строку.
+function formatSnapshotDate(iso) {
+  const d = new Date(iso);
+  return iso && !isNaN(d) ? d.toLocaleString("ru-RU", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+}
+
 createApp({
   components: { NewsList },
   setup() {
-    const site = ref(window.SITE_DATA);
+    // Пока данные не пришли, шаблон видит пустую структуру.
+    const site = ref({ siteName: "", siteUrl: "", sections: [], news: [], cities: [] });
+    // Сообщение над содержимым: о локальной копии или об ошибке загрузки.
+    const notice = ref("");
     const hash = ref(window.location.hash);
 
     const onHashChange = () => {
       hash.value = window.location.hash;
       window.scrollTo(0, 0);
     };
-    onMounted(() => window.addEventListener("hashchange", onHashChange));
+    onMounted(async () => {
+      window.addEventListener("hashchange", onHashChange);
+      try {
+        const { data, source } = await window.loadSiteData();
+        site.value = data;
+        if (source === "snapshot") {
+          const when = formatSnapshotDate(data.exportedAt);
+          notice.value = `Сайт работает по локальной копии${when ? " от " + when : ""}. Данные могут быть не актуальны.`;
+        }
+      } catch (err) {
+        notice.value = "Не удалось загрузить данные сайта. Попробуйте обновить страницу позже.";
+      }
+    });
     onBeforeUnmount(() => window.removeEventListener("hashchange", onHashChange));
 
     // Разбор маршрута: "", "#/", "#/news", "#/cities", "#/city/<id>"
@@ -64,6 +85,6 @@ createApp({
       return site.value.cities.find(c => c.id === route.value.second) || null;
     });
 
-    return { site, page, city };
+    return { site, page, city, notice };
   }
 }).mount("#app");

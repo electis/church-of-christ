@@ -21,6 +21,8 @@
     </header>
 
     <main class="container">
+      <p v-if="notice" class="notice-bar">{{ notice }}</p>
+
       <!-- Главная: общее описание и общие новости -->
       <template v-if="page === 'home'">
         <section class="hero">
@@ -99,7 +101,9 @@
   </div>
 
   <script src="js/vendor/vue.global.prod.js"></script>
-  <script src="js/data.js"></script>
+  <script src="js/config.js"></script>
+  <script src="snapshot/site.js"></script>
+  <script src="js/site-loader.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

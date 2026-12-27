@@ -135,6 +135,16 @@ h2 { font-size: 1.4rem; margin-top: 36px; border-bottom: 1px solid var(--c-borde
 .news-item p { margin: 0; }
 .muted { color: var(--c-muted); }
 
+/* Уведомление о локальной копии или ошибке загрузки */
+.notice-bar {
+  background: #fff8e6;
+  border: 1px solid #f0d98c;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin: 0 0 16px;
+  font-size: 0.95rem;
+}
+
 /* Подвал */
 .site-footer {
   border-top: 1px solid var(--c-border);
