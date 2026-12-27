@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from app.backup import ensure_daily_backup
+from app.backup import BACKUP_RETENTION, ensure_daily_backup, prune_backups
 from tests.support import AppTestCase
 
 
@@ -58,6 +58,47 @@ class EnsureDailyBackupTests(unittest.TestCase):
     def test_missing_database_file_is_skipped(self):
         url = f"sqlite:///{self.dir / 'absent.db'}"
         self.assertIsNone(ensure_daily_backup(url, self.backups, today=date(2026, 1, 10)))
+
+
+class RetentionTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="church-retention-"))
+        self.db = self.dir / "site.db"
+        with sqlite3.connect(self.db) as conn:
+            conn.execute("CREATE TABLE items (value TEXT)")
+        self.url = f"sqlite:///{self.db}"
+        self.backups = self.dir / "backups"
+
+    def make_days(self, count: int):
+        start = date(2026, 1, 1)
+        for offset in range(count):
+            day = date.fromordinal(start.toordinal() + offset)
+            ensure_daily_backup(self.url, self.backups, today=day)
+
+    def test_keeps_exactly_thirty_newest_copies(self):
+        self.make_days(32)
+        names = backup_files(self.backups)
+        self.assertEqual(len(names), BACKUP_RETENTION)
+        self.assertEqual(names[0], "site-2026-01-03.db")
+        self.assertEqual(names[-1], "site-2026-02-01.db")
+
+    def test_under_limit_nothing_is_removed(self):
+        self.make_days(BACKUP_RETENTION)
+        self.assertEqual(len(backup_files(self.backups)), BACKUP_RETENTION)
+
+    def test_unrelated_files_are_never_touched(self):
+        self.backups.mkdir(parents=True)
+        (self.backups / "notes.txt").write_text("keep me", encoding="utf-8")
+        (self.backups / "site-manual-copy.db").write_bytes(b"x")
+        self.make_days(BACKUP_RETENTION + 2)
+        self.assertTrue((self.backups / "notes.txt").exists())
+        self.assertTrue((self.backups / "site-manual-copy.db").exists())
+
+    def test_prune_removes_oldest_first(self):
+        self.make_days(5)
+        removed = prune_backups(self.backups, keep=3)
+        self.assertEqual([p.name for p in removed], ["site-2026-01-01.db", "site-2026-01-02.db"])
+        self.assertEqual(backup_files(self.backups), ["site-2026-01-03.db", "site-2026-01-04.db", "site-2026-01-05.db"])
 
 
 class BackupOnWriteTests(AppTestCase):
